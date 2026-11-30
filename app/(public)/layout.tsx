@@ -1,8 +1,15 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 
-// Default template for all public showroom pages
-export default function PublicTemplate({ children }: { children: React.ReactNode }) {
+/**
+ * Layout for the public showroom site.
+ * Every page in app/(public)/ renders inside the Header/Footer chrome.
+ */
+export default function PublicLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
