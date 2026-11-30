@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { supabase } from "@/lib/supabase";
+import { supabase, hasSupabaseConfig } from "@/lib/supabase";
+import { DEMO_CARS } from "@/lib/demo-cars";
+import type { Car } from "@/lib/types";
 import InventoryClient from "./InventoryClient";
 
 export const metadata: Metadata = {
@@ -8,16 +10,28 @@ export const metadata: Metadata = {
 };
 
 export default async function InventoryPage() {
-  const { data: cars, error } = await supabase
-    .from("cars")
-    .select("*")
-    .order("created_at", { ascending: false });
+  let cars: Car[];
 
-  if (error) {
-    console.error("Failed to fetch inventory:", error.message);
+  if (hasSupabaseConfig()) {
+    const { data, error } = await supabase
+      .from("cars")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.warn("Supabase inventory fetch failed, showing demo data:", error.message);
+    }
+    // `data` is null when the request failed (bad/placeholder URL, network
+    // error) — fall back to demo data. A successful empty table returns [],
+    // which we keep as the real "no cars" state.
+    cars = data ?? DEMO_CARS;
+  } else {
+    // Supabase is not configured yet — show demo data so the page renders
+    // real content and stays testable.
+    cars = DEMO_CARS;
   }
 
-  const allMakes = Array.from(new Set((cars ?? []).map((c) => c.make))).sort();
+  const allMakes = Array.from(new Set(cars.map((c) => c.make))).sort();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -33,7 +47,7 @@ export default async function InventoryPage() {
           your criteria or reach out for a vehicle we don't yet carry.
         </p>
       </div>
-      <InventoryClient cars={cars ?? []} allMakes={allMakes} />
+      <InventoryClient cars={cars} allMakes={allMakes} />
     </div>
   );
 }

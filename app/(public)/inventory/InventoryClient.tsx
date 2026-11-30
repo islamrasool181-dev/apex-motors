@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useMemo } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import type { Car, CarStatus } from "@/lib/types";
@@ -142,7 +143,21 @@ export default function InventoryClient({
       </div>
 
       {/* Grid */}
-      {filtered.length === 0 ? (
+      {cars.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-surface/30 py-24 text-center">
+          <p className="font-display text-lg font-semibold text-white">No vehicles yet</p>
+          <p className="mt-1 text-sm text-zinc-500">
+            Our collection is being refreshed. Please check back soon or{" "}
+            <Link
+              href="/contact"
+              className="font-medium text-accent hover:underline"
+            >
+              contact us
+            </Link>{" "}
+            to be notified the moment a new car lands.
+          </p>
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-surface/30 py-24 text-center">
           <p className="font-display text-lg font-semibold text-white">No cars match your criteria</p>
           <p className="mt-1 text-sm text-zinc-500">Try adjusting your filters or search terms.</p>

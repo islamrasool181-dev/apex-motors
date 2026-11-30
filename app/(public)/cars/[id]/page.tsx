@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { supabase } from "@/lib/supabase";
+import { supabase, hasSupabaseConfig } from "@/lib/supabase";
+import { getDemoCarById } from "@/lib/demo-cars";
 import { formatPrice, formatMileage } from "@/lib/format";
 import { buildCarInquiryMessage, buildWhatsAppLink } from "@/lib/whatsapp";
 import { Gauge, CheckCircle, Shield, ArrowLeft } from "lucide-react";
@@ -9,8 +10,26 @@ import WhatsAppIcon from "@/components/WhatsAppIcon";
 import CarDetailClient from "./CarDetailClient";
 import CarInquiryForm from "./CarInquiryForm";
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const { data: car } = await supabase.from("cars").select("title, make, model, year").eq("id", params.id).single();
+async function resolveCar(id: string) {
+  if (hasSupabaseConfig()) {
+    const { data, error } = await supabase
+      .from("cars")
+      .select("*")
+      .eq("id", id)
+      .single();
+    // A failed fetch (placeholder URL, network error) returns null data —
+    // fall back to demo data so demo inventory cards stay clickable. A
+    // genuine "row not found" on a working Supabase returns no error and we
+    // let that 404.
+    if (data) return data;
+    if (error) console.warn("Supabase car fetch failed, using demo data:", error.message);
+  }
+  return getDemoCarById(id);
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const car = await resolveCar(id);
   if (!car) return { title: "Car Not Found — Apex Motors" };
   return {
     title: `${car.year} ${car.title} — Apex Motors`,
@@ -18,10 +37,11 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   };
 }
 
-export default async function CarDetailPage({ params }: { params: { id: string } }) {
-  const { data: car, error } = await supabase.from("cars").select("*").eq("id", params.id).single();
+export default async function CarDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const car = await resolveCar(id);
 
-  if (error || !car) {
+  if (!car) {
     notFound();
   }
 
