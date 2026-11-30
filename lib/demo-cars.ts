@@ -1,4 +1,4 @@
-import type { Car } from "@/lib/types";
+import type { Car, Inquiry } from "@/lib/types";
 
 /**
  * Demo inventory used when Supabase is not configured yet.
@@ -33,6 +33,7 @@ export const DEMO_CARS: Car[] = [
     ],
     status: "available",
     images: [],
+    featured: true,
   },
   {
     id: "demo-2",
@@ -89,6 +90,7 @@ export const DEMO_CARS: Car[] = [
     ],
     status: "reserved",
     images: [],
+    featured: true,
   },
   {
     id: "demo-4",
@@ -145,6 +147,7 @@ export const DEMO_CARS: Car[] = [
     ],
     status: "available",
     images: [],
+    featured: true,
   },
   {
     id: "demo-6",
@@ -179,3 +182,55 @@ export const DEMO_CARS: Car[] = [
 export function getDemoCarById(id: string): Car | null {
   return DEMO_CARS.find((c) => c.id === id) ?? null;
 }
+
+/**
+ * Demo inquiries used by the admin dashboard when Supabase is not
+ * configured. Mirrors the shape of a real `inquiries` fetch including
+ * the `car_title` join.
+ */
+export const DEMO_INQUIRIES: Inquiry[] = [
+  {
+    id: "inq-1",
+    created_at: "2026-11-29T14:12:00Z",
+    car_id: "demo-1",
+    car_title: "2024 Porsche Carnival Edition",
+    name: "Sarah Mitchell",
+    email: "sarah.m@example.com",
+    phone: "+1 555-0101",
+    message: "Hi! Is the 911 available for a test drive this weekend? I'd also like to know if trade-in is possible.",
+    status: "unread",
+  },
+  {
+    id: "inq-2",
+    created_at: "2026-11-27T09:45:00Z",
+    car_id: "demo-5",
+    car_title: "2021 BMW Touring",
+    name: "David Chen",
+    email: "d.chen@example.com",
+    phone: "+1 555-0102",
+    message: "What financing options do you offer for the M8? I'm interested in a 60-month plan.",
+    status: "unread",
+  },
+  {
+    id: "inq-3",
+    created_at: "2026-11-20T17:30:00Z",
+    car_id: "demo-3",
+    car_title: "2022 Nissan GT-R Nismo",
+    name: "Omar Farouk",
+    email: "omar.f@example.com",
+    phone: "+1 555-0103",
+    message: "I see the GT-R is reserved — if the deal falls through, please contact me first.",
+    status: "contacted",
+  },
+  {
+    id: "inq-4",
+    created_at: "2026-11-02T11:05:00Z",
+    car_id: null,
+    car_title: null,
+    name: "Lena Park",
+    email: "lena.park@example.com",
+    phone: "+1 555-0104",
+    message: "Do you handle car imports? I'm looking for a hybrid sedan under $60k.",
+    status: "archived",
+  },
+];

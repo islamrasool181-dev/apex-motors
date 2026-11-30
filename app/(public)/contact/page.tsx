@@ -3,6 +3,7 @@ import GeneralInquiryForm from "./GeneralInquiryForm";
 import { Mail, Phone, MapPin, Clock } from "lucide-react";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
+import { SHOWROOM, phoneHref, emailHref } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Contact & Sell — Apex Motors",
@@ -35,28 +36,32 @@ export default function ContactPage() {
               <Phone className="mt-0.5 h-5 w-5 text-accent shrink-0" />
               <div>
                 <p className="font-medium text-white">Phone Support</p>
-                <p className="mt-0.5 text-zinc-400">+1 (555) 012-3456</p>
+                <a href={phoneHref()} className="mt-0.5 block text-zinc-400 hover:text-white transition">
+                  {SHOWROOM.phoneDisplay}
+                </a>
               </div>
             </li>
             <li className="flex items-start gap-3.5">
               <Mail className="mt-0.5 h-5 w-5 text-accent shrink-0" />
               <div>
                 <p className="font-medium text-white">Email</p>
-                <p className="mt-0.5 text-zinc-400">sales@apexmotors.com</p>
+                <a href={emailHref()} className="mt-0.5 block text-zinc-400 hover:text-white transition">
+                  {SHOWROOM.email}
+                </a>
               </div>
             </li>
             <li className="flex items-start gap-3.5">
               <MapPin className="mt-0.5 h-5 w-5 text-accent shrink-0" />
               <div>
                 <p className="font-medium text-white">Showroom Location</p>
-                <p className="mt-0.5 text-zinc-400">123 Auto Lane, Metropolis, NY 10001</p>
+                <p className="mt-0.5 text-zinc-400">{SHOWROOM.address}</p>
               </div>
             </li>
             <li className="flex items-start gap-3.5">
               <Clock className="mt-0.5 h-5 w-5 text-accent shrink-0" />
               <div>
                 <p className="font-medium text-white">Hours</p>
-                <p className="mt-0.5 text-zinc-400">Mon - Sat: 9:00 AM - 7:00 PM<br />Sun: By Appointment Only</p>
+                <p className="mt-0.5 text-zinc-400 whitespace-pre-line">{SHOWROOM.hours}</p>
               </div>
             </li>
           </ul>

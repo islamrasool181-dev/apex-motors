@@ -4,7 +4,7 @@ import { supabase, hasSupabaseConfig } from "@/lib/supabase";
 import { getDemoCarById } from "@/lib/demo-cars";
 import { formatPrice, formatMileage } from "@/lib/format";
 import { buildCarInquiryMessage, buildWhatsAppLink } from "@/lib/whatsapp";
-import { Gauge, CheckCircle, Shield, ArrowLeft } from "lucide-react";
+import { Gauge, CheckCircle, Shield, ArrowLeft, Info } from "lucide-react";
 import Link from "next/link";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
 import CarDetailClient from "./CarDetailClient";
@@ -164,25 +164,67 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
               </div>
             </div>
 
-            {/* WhatsApp Fast Track */}
-            <a
-              href={buildWhatsAppLink(
-                buildCarInquiryMessage(car.year, car.title, car.make, car.model)
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-8 flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-semibold text-white shadow-[0_0_20px_rgba(37,211,102,0.3)] transition hover:brightness-110"
-            >
-              <WhatsAppIcon className="h-4 w-4" />
-              Quick Question? WhatsApp Us
-            </a>
+            {car.status === "sold" ? (
+              /* Sold vehicles are not contactable as available stock —
+                 show a notice and steer to the live inventory instead. */
+              <div className="mt-8 rounded-xl border border-white/10 bg-surface-2 p-5">
+                <div className="flex items-start gap-3">
+                  <Info className="mt-0.5 h-4 w-4 text-zinc-500 shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-zinc-300">
+                      This vehicle has been sold.
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                      We regularly add comparable vehicles. Browse the live
+                      collection or tell us what you're looking for and we'll
+                      source it for you.
+                    </p>
+                    <div className="mt-4 flex flex-col gap-2">
+                      <Link
+                        href="/inventory"
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
+                      >
+                        Browse available vehicles
+                      </Link>
+                      <Link
+                        href="/contact"
+                        className="inline-flex items-center justify-center rounded-lg border border-white/10 px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:bg-white/5"
+                      >
+                        Request a similar car
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* WhatsApp Fast Track */}
+                <a
+                  href={buildWhatsAppLink(
+                    buildCarInquiryMessage(car.year, car.title, car.make, car.model)
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-8 flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-semibold text-white shadow-[0_0_20px_rgba(37,211,102,0.3)] transition hover:brightness-110"
+                >
+                  <WhatsAppIcon className="h-4 w-4" />
+                  Quick Question? WhatsApp Us
+                </a>
 
-            {/* Inquiry Form */}
-            <div className="mt-8 border-t border-white/5 pt-6">
-              <h3 className="font-display text-lg font-semibold text-white">Inquire About This Car</h3>
-              <p className="mt-1 text-xs text-zinc-400">Send a message directly to our showroom team.</p>
-              <CarInquiryForm carId={car.id} carTitle={`${car.year} ${car.title}`} />
-            </div>
+                {/* Inquiry Form */}
+                <div className="mt-8 border-t border-white/5 pt-6">
+                  <h3 className="font-display text-lg font-semibold text-white">
+                    {car.status === "reserved" ? "Reserved — Join the Waitlist" : "Inquire About This Car"}
+                  </h3>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    {car.status === "reserved"
+                      ? "This vehicle is under contract. Leave your details and we'll contact you if the deal changes."
+                      : "Send a message directly to our showroom team."}
+                  </p>
+                  <CarInquiryForm carId={car.id} carTitle={`${car.year} ${car.title}`} />
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

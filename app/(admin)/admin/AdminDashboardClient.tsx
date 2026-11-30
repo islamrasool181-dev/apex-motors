@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { Car, Inquiry, CarStatus } from "@/lib/types";
+import { Car, Inquiry, CarStatus, DealerSettings } from "@/lib/types";
+import { DEMO_CARS, DEMO_INQUIRIES } from "@/lib/demo-cars";
 import { formatPrice, formatMileage, formatDateTime } from "@/lib/format";
 import {
-  Lock,
   Mail,
   Car as CarIcon,
   Plus,
@@ -18,10 +18,38 @@ import {
   X,
   Upload,
   ArrowLeft,
-  ShieldCheck,
-  Eye
+  Eye,
+  Star,
+  BarChart3,
+  Settings as SettingsIcon,
+  Archive,
+  DollarSign,
+  FlaskConical,
 } from "lucide-react";
 import Link from "next/link";
+
+const SETTINGS_STORAGE_KEY = "apex_dealer_settings";
+
+const DEFAULT_SETTINGS: DealerSettings = {
+  dealership_name: "Apex Motors",
+  phone: "+1 (555) 012-3456",
+  whatsapp: "+1 555 012 3456",
+  email: "sales@apexmotors.com",
+  address: "123 Auto Lane, Your City",
+  hours: "Mon–Sat: 9:00 AM – 7:00 PM",
+};
+
+function loadStoredSettings(): DealerSettings {
+  if (typeof window === "undefined") return DEFAULT_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+type Tab = "overview" | "cars" | "inquiries" | "settings";
 
 export default function AdminDashboardClient() {
   const [session, setSession] = useState<any>(null);
@@ -31,10 +59,14 @@ export default function AdminDashboardClient() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
 
+  // Demo mode — fully usable dashboard with in-memory data when Supabase
+  // credentials are placeholders. Changes live in local state only.
+  const [demoMode, setDemoMode] = useState(false);
+
   // Dashboard Data
   const [cars, setCars] = useState<Car[]>([]);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
-  const [activeTab, setActiveTab] = useState<"cars" | "inquiries">("cars");
+  const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [loadingData, setLoadingData] = useState(false);
 
   // Car Modal State
@@ -54,13 +86,21 @@ export default function AdminDashboardClient() {
     description: "",
     featuresText: "Leather Seats, Sunroof, Navigation",
     status: "available" as CarStatus,
+    featured: false,
   });
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [savingCar, setSavingCar] = useState(false);
   const [carError, setCarError] = useState<string | null>(null);
 
+  // Settings
+  const [settings, setSettings] = useState<DealerSettings>(DEFAULT_SETTINGS);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+
   useEffect(() => {
+    setSettings(loadStoredSettings());
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setLoadingAuth(false);
@@ -75,6 +115,7 @@ export default function AdminDashboardClient() {
     });
 
     return () => subscription.unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchDashboardData = async () => {
@@ -95,6 +136,14 @@ export default function AdminDashboardClient() {
     setLoadingData(false);
   };
 
+  // Enter demo mode: load in-memory sample data, no database round-trips.
+  const enterDemoMode = () => {
+    setDemoMode(true);
+    setCars(DEMO_CARS);
+    setInquiries(DEMO_INQUIRIES);
+    setActiveTab("overview");
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginLoading(true);
@@ -111,8 +160,25 @@ export default function AdminDashboardClient() {
     }
   };
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
+  const handleLogout = () => {
+    if (demoMode) {
+      setDemoMode(false);
+      setCars([]);
+      setInquiries([]);
+      setSession(null);
+      return;
+    }
+    supabase.auth.signOut();
+  };
+
+  // ---- Data helpers (branch on demo vs live) ----
+
+  const upsertLocalCar = (next: Car) => {
+    setCars((prev) =>
+      prev.some((c) => c.id === next.id)
+        ? prev.map((c) => (c.id === next.id ? next : c))
+        : [next, ...prev]
+    );
   };
 
   // Open Add Car Modal
@@ -132,6 +198,7 @@ export default function AdminDashboardClient() {
       description: "",
       featuresText: "Leather Seats, Sunroof, Navigation, Premium Audio",
       status: "available",
+      featured: false,
     });
     setImageFiles([]);
     setExistingImages([]);
@@ -156,6 +223,7 @@ export default function AdminDashboardClient() {
       description: car.description || "",
       featuresText: car.features ? car.features.join(", ") : "",
       status: car.status,
+      featured: Boolean(car.featured),
     });
     setImageFiles([]);
     setExistingImages(car.images || []);
@@ -163,13 +231,50 @@ export default function AdminDashboardClient() {
     setShowCarModal(true);
   };
 
-  // Save Car (Insert or Update)
+  // Save Car (Insert or Update) — live Supabase or local demo state
   const handleSaveCar = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingCar(true);
     setCarError(null);
 
     try {
+      const featuresArray = carForm.featuresText
+        ? carForm.featuresText.split(",").map((s) => s.trim()).filter(Boolean)
+        : [];
+
+      if (demoMode) {
+        // No database: brand-new images get local object URLs so previews
+        // render; everything stays in memory (demo-mode disclaimer applies).
+        const uploadedImageUrls = [
+          ...existingImages,
+          ...imageFiles.map((f) => URL.createObjectURL(f)),
+        ];
+
+        const saved: Car = {
+          id: editingCar?.id ?? `demo-${Date.now()}`,
+          created_at: editingCar?.created_at ?? new Date().toISOString(),
+          title: carForm.title,
+          make: carForm.make,
+          model: carForm.model,
+          year: Number(carForm.year),
+          price: Number(carForm.price),
+          mileage: Number(carForm.mileage),
+          fuel: carForm.fuel,
+          transmission: carForm.transmission,
+          color: carForm.color,
+          vin: carForm.vin || null,
+          description: carForm.description || null,
+          features: featuresArray,
+          status: carForm.status,
+          images: uploadedImageUrls,
+          featured: carForm.featured,
+        };
+        upsertLocalCar(saved);
+        setShowCarModal(false);
+        setActiveTab("cars");
+        return;
+      }
+
       // 1. Upload new images to Supabase Storage
       const uploadedImageUrls: string[] = [...existingImages];
 
@@ -191,10 +296,6 @@ export default function AdminDashboardClient() {
         uploadedImageUrls.push(publicUrl);
       }
 
-      const featuresArray = carForm.featuresText
-        ? carForm.featuresText.split(",").map((s) => s.trim()).filter(Boolean)
-        : [];
-
       const carPayload = {
         title: carForm.title,
         make: carForm.make,
@@ -210,6 +311,8 @@ export default function AdminDashboardClient() {
         features: featuresArray,
         status: carForm.status,
         images: uploadedImageUrls,
+        // Requires: alter table cars add column featured (see supabase_schema.sql)
+        featured: carForm.featured,
       };
 
       if (editingCar) {
@@ -238,6 +341,12 @@ export default function AdminDashboardClient() {
 
   const handleDeleteCar = async (id: string) => {
     if (!confirm("Are you sure you want to delete this vehicle?")) return;
+
+    if (demoMode) {
+      setCars((prev) => prev.filter((c) => c.id !== id));
+      return;
+    }
+
     const { error } = await supabase.from("cars").delete().eq("id", id);
     if (error) {
       alert("Error deleting car: " + error.message);
@@ -246,9 +355,78 @@ export default function AdminDashboardClient() {
     }
   };
 
+  // Quick status toggle (Phase 2.8: mark as sold / available)
+  const handleQuickStatus = async (id: string, status: CarStatus, title: string) => {
+    if (!confirm(`Mark "${title}" as ${status}?`)) return;
+
+    if (demoMode) {
+      setCars((prev) => prev.map((c) => (c.id === id ? { ...c, status } : c)));
+      return;
+    }
+
+    const { error } = await supabase.from("cars").update({ status }).eq("id", id);
+    if (error) {
+      alert("Error updating car: " + error.message);
+    } else {
+      fetchDashboardData();
+    }
+  };
+
+  // Featured toggle (Phase 2.7: featured-car management)
+  const handleToggleFeatured = async (car: Car) => {
+    const next = !car.featured;
+
+    if (demoMode) {
+      setCars((prev) => prev.map((c) => (c.id === car.id ? { ...c, featured: next } : c)));
+      return;
+    }
+
+    const { error } = await supabase
+      .from("cars")
+      .update({ featured: next })
+      .eq("id", car.id);
+    if (error) {
+      alert("Error updating featured flag: " + error.message);
+    } else {
+      fetchDashboardData();
+    }
+  };
+
   const handleUpdateInquiryStatus = async (id: string, status: string) => {
+    if (demoMode) {
+      setInquiries((prev) =>
+        prev.map((i) => (i.id === id ? { ...i, status: status as Inquiry["status"] } : i))
+      );
+      return;
+    }
+
     await supabase.from("inquiries").update({ status }).eq("id", id);
     fetchDashboardData();
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettingsSaving(true);
+    setSettingsSaved(false);
+    try {
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      setSettingsSaved(true);
+      setTimeout(() => setSettingsSaved(false), 2500);
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
+  // ---- Derived stats (Phase 2.2) ----
+  const stats = {
+    total: cars.length,
+    available: cars.filter((c) => c.status === "available").length,
+    reserved: cars.filter((c) => c.status === "reserved").length,
+    sold: cars.filter((c) => c.status === "sold").length,
+    unread: inquiries.filter((i) => i.status === "unread").length,
+    fleetValue: cars
+      .filter((c) => c.status !== "sold")
+      .reduce((sum, c) => sum + c.price, 0),
   };
 
   if (loadingAuth) {
@@ -260,7 +438,7 @@ export default function AdminDashboardClient() {
   }
 
   // LOGIN SCREEN
-  if (!session) {
+  if (!session && !demoMode) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#08080a] px-4">
         <div className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-8 shadow-2xl">
@@ -320,6 +498,22 @@ export default function AdminDashboardClient() {
               {loginLoading ? "Authenticating..." : "Sign In to Dashboard"}
             </button>
           </form>
+
+          <div className="mt-6 border-t border-white/5 pt-5">
+            <button
+              type="button"
+              onClick={enterDemoMode}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-medium text-zinc-300 transition hover:border-accent/40 hover:bg-white/10"
+            >
+              <FlaskConical className="h-4 w-4 text-accent" />
+              Explore in Demo Mode
+            </button>
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-zinc-600">
+              Supabase credentials are placeholders, so sign-in is unavailable.
+              Demo mode loads sample inventory and inquiries in memory — no data
+              is stored or sent anywhere.
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -359,30 +553,63 @@ export default function AdminDashboardClient() {
         </div>
       </header>
 
+      {/* Demo mode disclaimer */}
+      {demoMode && (
+        <div className="border-b border-accent/20 bg-accent/10">
+          <div className="mx-auto flex max-w-7xl items-center gap-2.5 px-4 py-2.5 text-xs text-accent sm:px-6 lg:px-8">
+            <FlaskConical className="h-4 w-4 shrink-0" />
+            <span>
+              <strong className="font-semibold">Demo mode</strong> — showing sample data. Changes are kept in
+              memory only and are not persisted to a database.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         {/* Tabs */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-5">
-          <div className="flex gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={() => setActiveTab("overview")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                activeTab === "overview"
+                  ? "bg-accent text-white shadow-[0_0_20px_var(--accent-glow)]"
+                  : "bg-surface text-zinc-400 hover:text-white border border-white/5"
+              }`}
+            >
+              <BarChart3 className="h-4 w-4" /> Overview
+            </button>
             <button
               onClick={() => setActiveTab("cars")}
-              className={`rounded-xl px-5 py-2.5 text-sm font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === "cars"
                   ? "bg-accent text-white shadow-[0_0_20px_var(--accent-glow)]"
                   : "bg-surface text-zinc-400 hover:text-white border border-white/5"
               }`}
             >
-              Inventory ({cars.length})
+              <CarIcon className="h-4 w-4" /> Inventory ({cars.length})
             </button>
             <button
               onClick={() => setActiveTab("inquiries")}
-              className={`rounded-xl px-5 py-2.5 text-sm font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === "inquiries"
                   ? "bg-accent text-white shadow-[0_0_20px_var(--accent-glow)]"
                   : "bg-surface text-zinc-400 hover:text-white border border-white/5"
               }`}
             >
-              Customer Inquiries ({inquiries.filter((i) => i.status === "unread").length} unread)
+              <Mail className="h-4 w-4" /> Inquiries ({stats.unread} unread)
+            </button>
+            <button
+              onClick={() => setActiveTab("settings")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                activeTab === "settings"
+                  ? "bg-accent text-white shadow-[0_0_20px_var(--accent-glow)]"
+                  : "bg-surface text-zinc-400 hover:text-white border border-white/5"
+              }`}
+            >
+              <SettingsIcon className="h-4 w-4" /> Settings
             </button>
           </div>
 
@@ -398,6 +625,96 @@ export default function AdminDashboardClient() {
 
         {loadingData ? (
           <div className="py-24 text-center text-zinc-500">Loading records...</div>
+        ) : activeTab === "overview" ? (
+          /* OVERVIEW TAB — statistics */
+          <div className="mt-8 space-y-8">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              {[
+                { label: "Total Vehicles", value: String(stats.total), icon: CarIcon, tone: "text-zinc-300" },
+                { label: "Available", value: String(stats.available), icon: CheckCircle, tone: "text-emerald-400" },
+                { label: "Reserved", value: String(stats.reserved), icon: Clock, tone: "text-amber-400" },
+                { label: "Sold", value: String(stats.sold), icon: Archive, tone: "text-zinc-500" },
+                { label: "Unread Inquiries", value: String(stats.unread), icon: Mail, tone: "text-accent" },
+                { label: "Fleet Value (on sale)", value: formatPrice(stats.fleetValue), icon: DollarSign, tone: "text-zinc-300" },
+              ].map(({ label, value, icon: Icon, tone }) => (
+                <div key={label} className="rounded-2xl border border-white/10 bg-surface p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{label}</span>
+                    <Icon className={`h-4 w-4 ${tone}`} />
+                  </div>
+                  <p className="mt-3 font-display text-2xl font-bold tracking-tight text-white">{value}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Status breakdown */}
+            <div className="rounded-2xl border border-white/10 bg-surface p-6">
+              <h3 className="font-display text-base font-bold text-white">Inventory Status Breakdown</h3>
+              {stats.total === 0 ? (
+                <p className="mt-3 text-sm text-zinc-500">No vehicles in inventory yet.</p>
+              ) : (
+                <>
+                  <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-surface-2 ring-1 ring-white/10">
+                    <div className="bg-emerald-400" style={{ width: `${(stats.available / stats.total) * 100}%` }} />
+                    <div className="bg-amber-400" style={{ width: `${(stats.reserved / stats.total) * 100}%` }} />
+                    <div className="bg-zinc-600" style={{ width: `${(stats.sold / stats.total) * 100}%` }} />
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-zinc-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400" /> Available · {stats.available}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-amber-400" /> Reserved · {stats.reserved}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-zinc-600" /> Sold · {stats.sold}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Recent inquiries preview */}
+            <div className="rounded-2xl border border-white/10 bg-surface p-6">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-base font-bold text-white">Recent Inquiries</h3>
+                <button
+                  onClick={() => setActiveTab("inquiries")}
+                  className="text-xs font-medium text-accent hover:underline"
+                >
+                  Open inbox →
+                </button>
+              </div>
+              {inquiries.length === 0 ? (
+                <p className="mt-3 text-sm text-zinc-500">No customer inquiries yet.</p>
+              ) : (
+                <ul className="mt-4 divide-y divide-white/5">
+                  {inquiries.slice(0, 4).map((inq) => (
+                    <li key={inq.id} className="flex items-center justify-between gap-4 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-white">
+                          {inq.name}
+                          <span className="ml-2 text-xs text-zinc-500">{inq.car_title}</span>
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-zinc-500">{inq.message}</p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                          inq.status === "unread"
+                            ? "bg-accent/15 text-accent border border-accent/30"
+                            : inq.status === "contacted"
+                            ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                            : "bg-zinc-800 text-zinc-400"
+                        }`}
+                      >
+                        {inq.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
         ) : activeTab === "cars" ? (
           /* CARS TAB */
           <div className="mt-8">
@@ -422,24 +739,67 @@ export default function AdminDashboardClient() {
                       ) : (
                         <div className="flex h-full items-center justify-center text-zinc-600">No Image</div>
                       )}
-                      <span
-                        className={`absolute left-3 top-3 rounded px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-                          car.status === "available"
-                            ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                            : car.status === "reserved"
-                            ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                            : "bg-zinc-800 text-zinc-400 border border-white/10"
+                      <div className="absolute left-3 top-3 flex items-center gap-2">
+                        <span
+                          className={`rounded px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
+                            car.status === "available"
+                              ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                              : car.status === "reserved"
+                              ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                              : "bg-zinc-800 text-zinc-400 border border-white/10"
+                          }`}
+                        >
+                          {car.status}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFeatured(car)}
+                        title={car.featured ? "Remove from featured fleet" : "Add to featured fleet"}
+                        className={`absolute right-3 top-3 rounded-lg p-1.5 transition ${
+                          car.featured
+                            ? "bg-accent/20 text-accent border border-accent/30 hover:bg-accent/30"
+                            : "bg-surface-2 text-zinc-500 border border-white/10 hover:text-accent"
                         }`}
                       >
-                        {car.status}
-                      </span>
+                        <Star className={`h-4 w-4 ${car.featured ? "fill-current" : ""}`} />
+                      </button>
                     </div>
 
                     <div className="p-5 flex-1 flex flex-col">
                       <div className="text-xs uppercase text-zinc-500 font-semibold">{car.make} · {car.year}</div>
                       <h3 className="font-display text-lg font-bold text-white mt-1">{car.model}</h3>
-                      <p className="text-xl font-bold font-display text-white mt-2">{formatPrice(car.price)}</p>
+                      <p className={`text-xl font-bold font-display mt-2 ${car.status === "sold" ? "text-zinc-500 line-through" : "text-white"}`}>
+                        {formatPrice(car.price)}
+                      </p>
                       <div className="text-xs text-zinc-400 mt-1">{formatMileage(car.mileage)} · {car.fuel}</div>
+
+                      {/* Quick status actions (Phase 2.8) */}
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {car.status !== "sold" ? (
+                          <button
+                            onClick={() => handleQuickStatus(car.id, "sold", `${car.year} ${car.make} ${car.model}`)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-white/10"
+                          >
+                            <Archive className="h-3 w-3" /> Mark Sold
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleQuickStatus(car.id, "available", `${car.year} ${car.make} ${car.model}`)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-400 transition hover:bg-emerald-500/20"
+                          >
+                            <CheckCircle className="h-3 w-3" /> Mark Available
+                          </button>
+                        )}
+                        {car.status === "available" && (
+                          <button
+                            onClick={() => handleQuickStatus(car.id, "reserved", `${car.year} ${car.make} ${car.model}`)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-medium text-amber-400 transition hover:bg-amber-500/20"
+                          >
+                            <Clock className="h-3 w-3" /> Mark Reserved
+                          </button>
+                        )}
+                      </div>
 
                       <div className="mt-auto pt-5 flex items-center justify-between border-t border-white/5">
                         <button
@@ -461,7 +821,7 @@ export default function AdminDashboardClient() {
               </div>
             )}
           </div>
-        ) : (
+        ) : activeTab === "inquiries" ? (
           /* INQUIRIES TAB */
           <div className="mt-8 space-y-4">
             {inquiries.length === 0 ? (
@@ -524,6 +884,104 @@ export default function AdminDashboardClient() {
                 </div>
               ))
             )}
+          </div>
+        ) : (
+          /* SETTINGS TAB (Phase 2.10: dealership settings) */
+          <div className="mt-8 max-w-2xl">
+            <div className="rounded-2xl border border-white/10 bg-surface p-6 sm:p-8">
+              <h3 className="font-display text-lg font-bold text-white">Dealership Settings</h3>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                Showroom contact details used across the dashboard. Saved in this
+                browser (localStorage). When Supabase credentials are configured,
+                these values can be promoted to the database; the public site
+                keeps using its own configured contact constants.
+              </p>
+
+              <form onSubmit={handleSaveSettings} className="mt-6 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400">Dealership Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={settings.dealership_name}
+                      onChange={(e) => setSettings({ ...settings, dealership_name: e.target.value })}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3.5 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400">Phone</label>
+                    <input
+                      type="text"
+                      required
+                      value={settings.phone}
+                      onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3.5 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400">WhatsApp Number</label>
+                    <input
+                      type="text"
+                      required
+                      value={settings.whatsapp}
+                      onChange={(e) => setSettings({ ...settings, whatsapp: e.target.value })}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3.5 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400">Email</label>
+                    <input
+                      type="email"
+                      required
+                      value={settings.email}
+                      onChange={(e) => setSettings({ ...settings, email: e.target.value })}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3.5 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400">Address</label>
+                  <input
+                    type="text"
+                    required
+                    value={settings.address}
+                    onChange={(e) => setSettings({ ...settings, address: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3.5 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400">Opening Hours</label>
+                  <input
+                    type="text"
+                    required
+                    value={settings.hours}
+                    onChange={(e) => setSettings({ ...settings, hours: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3.5 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  {settingsSaved && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
+                      <CheckCircle className="h-3.5 w-3.5" /> Saved
+                    </span>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={settingsSaving}
+                    className="rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_var(--accent-glow)] transition hover:brightness-110 disabled:opacity-50"
+                  >
+                    {settingsSaving ? "Saving..." : "Save Settings"}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
       </main>
@@ -701,6 +1159,20 @@ export default function AdminDashboardClient() {
                   className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3.5 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
                 />
               </div>
+
+              {/* Featured toggle (Phase 2.7) */}
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-surface-2 px-4 py-3 transition hover:border-accent/40">
+                <input
+                  type="checkbox"
+                  checked={carForm.featured}
+                  onChange={(e) => setCarForm({ ...carForm, featured: e.target.checked })}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
+                <span className="text-sm font-medium text-zinc-300">
+                  Feature this vehicle on the homepage
+                </span>
+                <Star className={`ml-auto h-4 w-4 ${carForm.featured ? "fill-accent text-accent" : "text-zinc-600"}`} />
+              </label>
 
               {/* Image upload */}
               <div>

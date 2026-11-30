@@ -71,9 +71,9 @@ export default function InventoryClient({
     <div>
       {/* Filter Toolbar */}
       <div className="mb-8 rounded-2xl border border-white/10 bg-surface p-4 sm:p-6">
-        <div className="grid gap-4 md:grid-cols-4 lg:grid-cols-5">
+        <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-6">
           {/* Search */}
-          <div className="relative md:col-span-2">
+          <div className="relative md:col-span-3 lg:col-span-2">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <input
               type="text"
@@ -111,6 +111,21 @@ export default function InventoryClient({
               <option value="available">Available</option>
               <option value="reserved">Reserved</option>
               <option value="sold">Sold</option>
+            </select>
+          </div>
+
+          {/* Fuel */}
+          <div>
+            <select
+              value={selectedFuel}
+              onChange={(e) => setSelectedFuel(e.target.value)}
+              className="w-full rounded-xl border border-white/10 bg-surface-2 py-2.5 px-3 text-sm text-white focus:border-accent focus:outline-none"
+            >
+              <option value="all">All Fuel Types</option>
+              <option value="Petrol">Petrol</option>
+              <option value="Diesel">Diesel</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="Electric">Electric</option>
             </select>
           </div>
 

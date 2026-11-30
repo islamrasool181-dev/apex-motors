@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Car, Mail, MapPin, Phone } from "lucide-react";
 import WhatsAppIcon from "./WhatsAppIcon";
+import { SHOWROOM, phoneHref, emailHref } from "@/lib/contact";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 
 export default function Footer() {
@@ -60,11 +61,15 @@ export default function Footer() {
             <ul className="mt-4 space-y-2.5 text-sm text-zinc-400">
               <li className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 text-zinc-600" />
-                <span>+1 (555) 012-3456</span>
+                <a href={phoneHref()} className="transition hover:text-white">
+                  {SHOWROOM.phoneDisplay}
+                </a>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 text-zinc-600" />
-                <span>sales@apexmotors.com</span>
+                <a href={emailHref()} className="transition hover:text-white">
+                  {SHOWROOM.email}
+                </a>
               </li>
               <li className="flex items-center gap-2.5">
                 <a
@@ -79,7 +84,7 @@ export default function Footer() {
               </li>
               <li className="flex items-center gap-2.5">
                 <MapPin className="h-4 w-4 text-zinc-600" />
-                <span>123 Auto Lane, Your City</span>
+                <span>{SHOWROOM.address}</span>
               </li>
             </ul>
           </div>

@@ -120,3 +120,8 @@ create policy "car_images_admin_delete" on storage.objects for delete
 -- ---------- 7. GRANT EXECUTE ----------
 grant execute on function public.is_admin() to authenticated, anon;
 grant execute on function public.handle_new_user() to authenticated;
+
+-- ---------- 8. FEATURED FLEET FLAG (Phase 2: featured-car management) ----------
+-- Adds the optional `featured` column. Safe to re-run.
+alter table public.cars
+    add column if not exists featured boolean not null default false;

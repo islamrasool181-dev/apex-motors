@@ -34,19 +34,26 @@ export default function CarCard({ car, priority = false }: { car: CarType; prior
 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent" />
 
-        {sold ? (
-          <div className="absolute left-4 top-4 rounded-md bg-zinc-900/90 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-400 ring-1 ring-white/10">
-            Sold
-          </div>
-        ) : reserved ? (
-          <div className="absolute left-4 top-4 rounded-md bg-amber-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-400 ring-1 ring-amber-500/30">
-            Reserved
-          </div>
-        ) : (
-          <div className="absolute left-4 top-4 rounded-md bg-emerald-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-400 ring-1 ring-emerald-500/30">
-            Available
-          </div>
-        )}
+        <div className="absolute left-4 top-4 flex items-center gap-2">
+          {sold ? (
+            <div className="rounded-md bg-zinc-900/90 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-400 ring-1 ring-white/10">
+              Sold
+            </div>
+          ) : reserved ? (
+            <div className="rounded-md bg-amber-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-400 ring-1 ring-amber-500/30">
+              Reserved
+            </div>
+          ) : (
+            <div className="rounded-md bg-emerald-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-400 ring-1 ring-emerald-500/30">
+              Available
+            </div>
+          )}
+          {car.featured && !sold && (
+            <div className="rounded-md bg-accent/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-accent ring-1 ring-accent/30">
+              ★ Featured
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Body */}

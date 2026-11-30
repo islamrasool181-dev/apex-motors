@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, PhoneCall } from "lucide-react";
+import { SHOWROOM, phoneHref } from "@/lib/contact";
 
 export default function CtaBanner() {
   return (
@@ -31,11 +32,11 @@ export default function CtaBanner() {
               <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
             </Link>
             <a
-              href="tel:+15550123456"
+              href={phoneHref()}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-zinc-200 transition hover:border-white/30 hover:bg-white/10"
             >
               <PhoneCall className="h-4 w-4" />
-              +1 (555) 012-3456
+              {SHOWROOM.phoneDisplay}
             </a>
           </div>
         </div>

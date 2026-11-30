@@ -19,6 +19,8 @@ export interface Car {
   features: string[];
   status: CarStatus;
   images: string[];
+  /** Optional — set by `alter table cars add column featured` (see supabase_schema.sql). */
+  featured?: boolean;
 }
 
 export interface Inquiry {
@@ -42,6 +44,15 @@ export interface CarFilters {
   status?: CarStatus;
   search?: string;
   sort?: "newest" | "price-asc" | "price-desc" | "mileage";
+}
+
+export interface DealerSettings {
+  dealership_name: string;
+  phone: string;
+  whatsapp: string;
+  email: string;
+  address: string;
+  hours: string;
 }
 
 export const FUEL_OPTIONS = ["Petrol", "Diesel", "Hybrid", "Electric"] as const;

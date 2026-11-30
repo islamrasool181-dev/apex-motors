@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
+import { supabase, hasSupabaseConfig } from "@/lib/supabase";
+import { DEMO_CARS } from "@/lib/demo-cars";
+import type { Car } from "@/lib/types";
 import CarCard from "@/components/CarCard";
 import HowItWorks from "@/components/HowItWorks";
 import CtaBanner from "@/components/CtaBanner";
@@ -10,19 +12,47 @@ export const metadata: Metadata = {
   title: "Apex Motors — Premium Car Showroom",
 };
 
-export default async function HomePage() {
-  const { data: cars, error } = await supabase
-    .from("cars")
-    .select("*")
-    .eq("status", "available")
-    .order("created_at", { ascending: false })
-    .limit(6);
+async function fetchAllCars(): Promise<Car[]> {
+  let cars: Car[] | null = null;
 
-  if (error) {
-    console.error("Failed to fetch cars:", error.message);
+  if (hasSupabaseConfig()) {
+    const { data, error } = await supabase.from("cars").select("*");
+    if (error) {
+      console.warn("Failed to fetch cars, showing demo data:", error.message);
+    }
+    // `data` is null when the request failed (placeholder URL, network
+    // error) — fall back to demo data. A successful empty table returns
+    // [] and we keep that as the real "no cars" state.
+    cars = data;
+  } else {
+    cars = null;
   }
 
-  const featured = cars?.slice(0, 4) ?? [];
+  return cars ?? DEMO_CARS;
+}
+
+export default async function HomePage() {
+  const allCars = await fetchAllCars();
+
+  // Preferred showcase: flagged-as-featured cars first, newest fills the rest.
+  const available = allCars.filter((c) => c.status === "available");
+  const featured = [
+    ...available.filter((c) => c.featured).slice(0, 4),
+    ...available
+      .filter((c) => !c.featured)
+      .sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      ),
+  ].slice(0, 4);
+
+  const soldCars = allCars
+    .filter((c) => c.status === "sold")
+    .sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    )
+    .slice(0, 3);
 
   return (
     <div>
@@ -121,7 +151,7 @@ export default async function HomePage() {
               The Fleet
             </p>
             <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              {featured.length > 0 ? "Currently available" : "Inventory"}
+              Featured Vehicles
             </h2>
           </div>
           <Link
@@ -157,6 +187,38 @@ export default async function HomePage() {
           </div>
         )}
       </section>
+
+      {/* RECENTLY SOLD */}
+      {soldCars.length > 0 && (
+        <section className="border-y border-white/5 bg-surface/30">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+            <div className="mb-10 flex items-end justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
+                  Just Sold
+                </p>
+                <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white">
+                  Recently Sold
+                </h2>
+                <p className="mt-2 text-sm text-zinc-500">
+                  Proof of momentum — vehicles we've placed in the right hands.
+                </p>
+              </div>
+              <Link
+                href="/inventory"
+                className="hidden items-center gap-1.5 text-sm font-medium text-zinc-400 transition hover:text-white sm:flex"
+              >
+                Browse available <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {soldCars.map((car) => (
+                <CarCard key={car.id} car={car} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* HOW IT WORKS */}
       <HowItWorks />
