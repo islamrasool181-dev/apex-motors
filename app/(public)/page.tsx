@@ -168,7 +168,7 @@ export default async function HomePage() {
               New arrivals coming soon
             </p>
             <p className="mt-2 max-w-sm text-sm text-zinc-500">
-              We're currently sourcing our next batch of premium vehicles. Join
+              We&apos;re currently sourcing our next batch of premium vehicles. Join
               the waitlist or reach out to be notified the moment a new car
               lands.
             </p>
@@ -201,7 +201,7 @@ export default async function HomePage() {
                   Recently Sold
                 </h2>
                 <p className="mt-2 text-sm text-zinc-500">
-                  Proof of momentum — vehicles we've placed in the right hands.
+                  Proof of momentum — vehicles we&apos;ve placed in the right hands.
                 </p>
               </div>
               <Link

@@ -44,7 +44,7 @@ export default async function InventoryPage() {
         </h1>
         <p className="mt-3 max-w-xl text-zinc-400">
           Every vehicle below is personally inspected and certified. Filter by
-          your criteria or reach out for a vehicle we don't yet carry.
+          your criteria or reach out for a vehicle we don&apos;t yet carry.
         </p>
       </div>
       <InventoryClient cars={cars} allMakes={allMakes} />

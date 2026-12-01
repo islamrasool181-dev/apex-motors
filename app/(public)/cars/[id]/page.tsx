@@ -176,7 +176,7 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-zinc-500">
                       We regularly add comparable vehicles. Browse the live
-                      collection or tell us what you're looking for and we'll
+                      collection or tell us what you&apos;re looking for and we&apos;ll
                       source it for you.
                     </p>
                     <div className="mt-4 flex flex-col gap-2">

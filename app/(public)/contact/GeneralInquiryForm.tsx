@@ -18,7 +18,7 @@ export default function GeneralInquiryForm() {
     setLoading(true);
     setError(null);
 
-    const { err: insertErr } = (await supabase.from("inquiries").insert([
+    const result = await supabase.from("inquiries").insert([
       {
         name,
         email,
@@ -26,12 +26,12 @@ export default function GeneralInquiryForm() {
         message,
         status: "unread",
       },
-    ])) as any;
+    ]);
 
     setLoading(false);
 
-    if (insertErr) {
-      setError(insertErr.message || "Failed to submit message. Please try again.");
+    if (result.error) {
+      setError(result.error.message || "Failed to submit message. Please try again.");
     } else {
       setSuccess(true);
     }

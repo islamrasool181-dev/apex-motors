@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState, useMemo } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
-import type { Car, CarStatus } from "@/lib/types";
+import { Search, X } from "lucide-react";
+import type { Car } from "@/lib/types";
 import CarCard from "@/components/CarCard";
 
 export default function InventoryClient({
@@ -133,7 +133,7 @@ export default function InventoryClient({
           <div>
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
+              onChange={(e) => setSortBy(e.target.value as "newest" | "price-asc" | "price-desc" | "mileage")}
               className="w-full rounded-xl border border-white/10 bg-surface-2 py-2.5 px-3 text-sm text-white focus:border-accent focus:outline-none"
             >
               <option value="newest">Newest Arrivals</option>

@@ -14,7 +14,7 @@ export default function CtaBanner() {
         <div className="relative flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
             <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-4xl">
-              Can't find the exact car you're after?
+              Can&apos;t find the exact car you&apos;re after?
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-400 sm:text-base">
               Tell us the make, model, and spec you want. Our sourcing team

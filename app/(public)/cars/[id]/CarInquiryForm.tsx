@@ -18,7 +18,7 @@ export default function CarInquiryForm({ carId, carTitle }: { carId: string; car
     setLoading(true);
     setError(null);
 
-    const { err: insertErr } = (await supabase.from("inquiries").insert([
+    const result = await supabase.from("inquiries").insert([
       {
         car_id: carId,
         name,
@@ -27,12 +27,12 @@ export default function CarInquiryForm({ carId, carTitle }: { carId: string; car
         message,
         status: "unread",
       },
-    ])) as any;
+    ]);
 
     setLoading(false);
 
-    if (insertErr) {
-      setError(insertErr.message || "Failed to submit inquiry. Please try again.");
+    if (result.error) {
+      setError(result.error.message || "Failed to submit inquiry. Please try again.");
     } else {
       setSuccess(true);
     }

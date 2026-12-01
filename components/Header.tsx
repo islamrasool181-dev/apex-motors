@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Car, Menu, X, ChevronDown } from "lucide-react";
+import { Car, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [

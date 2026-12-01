@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { Car, Inquiry, CarStatus, DealerSettings } from "@/lib/types";
+import type { Session } from "@supabase/supabase-js";
+import { Car, Inquiry, CarStatus, DealerSettings, InquiryStatus } from "@/lib/types";
 import { DEMO_CARS, DEMO_INQUIRIES } from "@/lib/demo-cars";
 import { formatPrice, formatMileage, formatDateTime } from "@/lib/format";
 import {
@@ -51,8 +52,56 @@ function loadStoredSettings(): DealerSettings {
 
 type Tab = "overview" | "cars" | "inquiries" | "settings";
 
+// Fetch dashboard data - defined before useEffect to fix react-hooks/exhaustive-deps
+const fetchDashboardData = async (
+  setCars: React.Dispatch<React.SetStateAction<Car[]>>,
+  setInquiries: React.Dispatch<React.SetStateAction<Inquiry[]>>,
+  setSettings: React.Dispatch<React.SetStateAction<DealerSettings>>,
+  setLoadingData: React.Dispatch<React.SetStateAction<boolean>>
+) => {
+  setLoadingData(true);
+  const [carsRes, inquiriesRes, settingsRes] = await Promise.all([
+    supabase.from("cars").select("*").order("created_at", { ascending: false }),
+    supabase.from("inquiries").select("*, cars(title)").order("created_at", { ascending: false }),
+    // Singleton dealer settings row (id = 1), seeded by the schema.
+    supabase.from("dealer_settings").select("*").eq("id", 1).maybeSingle(),
+  ]);
+
+  if (carsRes.data) setCars(carsRes.data);
+  if (settingsRes.data) {
+    setSettings({
+      dealership_name: settingsRes.data.dealership_name,
+      phone: settingsRes.data.phone,
+      whatsapp: settingsRes.data.whatsapp,
+      email: settingsRes.data.email,
+      address: settingsRes.data.address,
+      hours: settingsRes.data.hours,
+    });
+  }
+  if (inquiriesRes.data) {
+    interface InquiryWithCar {
+      id: string;
+      created_at: string;
+      car_id: string | null;
+      car_title: string | null;
+      name: string;
+      email: string;
+      phone: string;
+      message: string;
+      status: InquiryStatus;
+      cars: { title: string } | null;
+    }
+    const formattedInquiries: Inquiry[] = inquiriesRes.data.map((i: InquiryWithCar) => ({
+      ...i,
+      car_title: i.cars?.title || "General Inquiry",
+    }));
+    setInquiries(formattedInquiries);
+  }
+  setLoadingData(false);
+};
+
 export default function AdminDashboardClient() {
-  const [session, setSession] = useState<any>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -85,7 +134,7 @@ export default function AdminDashboardClient() {
     vin: "",
     description: "",
     featuresText: "Leather Seats, Sunroof, Navigation",
-    status: "available" as CarStatus,
+    status: "available" as "available" | "reserved" | "sold",
     featured: false,
   });
   const [imageFiles, setImageFiles] = useState<File[]>([]);
@@ -94,47 +143,27 @@ export default function AdminDashboardClient() {
   const [carError, setCarError] = useState<string | null>(null);
 
   // Settings
-  const [settings, setSettings] = useState<DealerSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<DealerSettings>(() => loadStoredSettings());
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
 
   useEffect(() => {
-    setSettings(loadStoredSettings());
-
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setLoadingAuth(false);
-      if (session) fetchDashboardData();
+      if (session) fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      if (session) fetchDashboardData();
+      if (session) fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
     });
 
     return () => subscription.unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const fetchDashboardData = async () => {
-    setLoadingData(true);
-    const [carsRes, inquiriesRes] = await Promise.all([
-      supabase.from("cars").select("*").order("created_at", { ascending: false }),
-      supabase.from("inquiries").select("*, cars(title)").order("created_at", { ascending: false }),
-    ]);
-
-    if (carsRes.data) setCars(carsRes.data);
-    if (inquiriesRes.data) {
-      const formattedInquiries = inquiriesRes.data.map((i: any) => ({
-        ...i,
-        car_title: i.cars?.title || "General Inquiry",
-      }));
-      setInquiries(formattedInquiries);
-    }
-    setLoadingData(false);
-  };
+  }, [demoMode]);
 
   // Enter demo mode: load in-memory sample data, no database round-trips.
   const enterDemoMode = () => {
@@ -331,9 +360,10 @@ export default function AdminDashboardClient() {
       }
 
       setShowCarModal(false);
-      fetchDashboardData();
-    } catch (err: any) {
-      setCarError(err.message || "Failed to save car.");
+      fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to save car.";
+      setCarError(message);
     } finally {
       setSavingCar(false);
     }
@@ -349,14 +379,14 @@ export default function AdminDashboardClient() {
 
     const { error } = await supabase.from("cars").delete().eq("id", id);
     if (error) {
-      alert("Error deleting car: " + error.message);
+      setCarError("Error deleting car: " + error.message);
     } else {
-      fetchDashboardData();
+      fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
     }
   };
 
   // Quick status toggle (Phase 2.8: mark as sold / available)
-  const handleQuickStatus = async (id: string, status: CarStatus, title: string) => {
+  const handleQuickStatus = async (id: string, status: "available" | "reserved" | "sold", title: string) => {
     if (!confirm(`Mark "${title}" as ${status}?`)) return;
 
     if (demoMode) {
@@ -366,9 +396,9 @@ export default function AdminDashboardClient() {
 
     const { error } = await supabase.from("cars").update({ status }).eq("id", id);
     if (error) {
-      alert("Error updating car: " + error.message);
+      setCarError("Error updating car: " + error.message);
     } else {
-      fetchDashboardData();
+      fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
     }
   };
 
@@ -386,9 +416,9 @@ export default function AdminDashboardClient() {
       .update({ featured: next })
       .eq("id", car.id);
     if (error) {
-      alert("Error updating featured flag: " + error.message);
+      setCarError("Error updating featured flag: " + error.message);
     } else {
-      fetchDashboardData();
+      fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
     }
   };
 
@@ -401,15 +431,36 @@ export default function AdminDashboardClient() {
     }
 
     await supabase.from("inquiries").update({ status }).eq("id", id);
-    fetchDashboardData();
+    fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSettingsSaving(true);
     setSettingsSaved(false);
+    setSettingsError(null);
     try {
-      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      if (demoMode) {
+        // Demo mode has no database — keep the placeholder in localStorage only.
+        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      } else {
+        // Live mode persists to the singleton dealer_settings row.
+        const { error } = await supabase
+          .from("dealer_settings")
+          .update({
+            dealership_name: settings.dealership_name,
+            phone: settings.phone,
+            whatsapp: settings.whatsapp,
+            email: settings.email,
+            address: settings.address,
+            hours: settings.hours,
+          })
+          .eq("id", 1);
+        if (error) {
+          setSettingsError("Failed to save settings: " + error.message);
+          return;
+        }
+      }
       setSettingsSaved(true);
       setTimeout(() => setSettingsSaved(false), 2500);
     } finally {
@@ -891,11 +942,17 @@ export default function AdminDashboardClient() {
             <div className="rounded-2xl border border-white/10 bg-surface p-6 sm:p-8">
               <h3 className="font-display text-lg font-bold text-white">Dealership Settings</h3>
               <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                Showroom contact details used across the dashboard. Saved in this
-                browser (localStorage). When Supabase credentials are configured,
-                these values can be promoted to the database; the public site
-                keeps using its own configured contact constants.
+                {demoMode
+                  ? "Demo mode — changes are kept in this browser (localStorage) only and are not saved to a database."
+                  : "Showroom contact details, persisted to the dealer_settings table. The public site keeps using its own configured contact constants."}
               </p>
+
+              {settingsError && (
+                <div className="flex items-center gap-2 rounded-xl bg-red-500/10 p-3 text-xs text-red-400 border border-red-500/20">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{settingsError}</span>
+                </div>
+              )}
 
               <form onSubmit={handleSaveSettings} className="mt-6 space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
