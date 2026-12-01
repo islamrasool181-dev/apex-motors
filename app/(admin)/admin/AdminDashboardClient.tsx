@@ -28,6 +28,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 import Link from "next/link";
+import { invalidatePublicCache } from "./actions";
 
 const SETTINGS_STORAGE_KEY = "apex_dealer_settings";
 
@@ -360,7 +361,8 @@ export default function AdminDashboardClient() {
       }
 
       setShowCarModal(false);
-      fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
+      await fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
+      await invalidatePublicCache();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to save car.";
       setCarError(message);
@@ -381,7 +383,8 @@ export default function AdminDashboardClient() {
     if (error) {
       setCarError("Error deleting car: " + error.message);
     } else {
-      fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
+      await fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
+      await invalidatePublicCache();
     }
   };
 
@@ -398,7 +401,8 @@ export default function AdminDashboardClient() {
     if (error) {
       setCarError("Error updating car: " + error.message);
     } else {
-      fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
+      await fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
+      await invalidatePublicCache();
     }
   };
 
@@ -418,7 +422,8 @@ export default function AdminDashboardClient() {
     if (error) {
       setCarError("Error updating featured flag: " + error.message);
     } else {
-      fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
+      await fetchDashboardData(setCars, setInquiries, setSettings, setLoadingData);
+      await invalidatePublicCache();
     }
   };
 
