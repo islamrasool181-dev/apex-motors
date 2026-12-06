@@ -60,3 +60,24 @@ h1, h2, h3, h4, h5, h6 {
 .card-hover:hover .car-image {
   transform: scale(1.03);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .car-image {
+    transition: none;
+  }
+  .card-hover:hover .car-image {
+    transform: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+  /* Neutralize all CSS transitions and animations, including Tailwind
+     utilities such as `transition` and `animate-pulse`. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

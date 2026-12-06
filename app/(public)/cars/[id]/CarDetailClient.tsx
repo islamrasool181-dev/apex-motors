@@ -51,19 +51,25 @@ export default function CarDetailClient({ car }: { car: Car }) {
 
       {/* Thumbnails */}
       {images.length > 1 && (
-        <div className="flex gap-3 overflow-x-auto pb-2">
-          {images.map((img, idx) => (
-            <button
-              key={idx}
-              onClick={() => setActiveIdx(idx)}
-              className={`relative h-20 w-32 shrink-0 overflow-hidden rounded-xl border transition ${
-                activeIdx === idx ? "border-accent ring-2 ring-accent/30" : "border-white/10 opacity-70 hover:opacity-100"
-              }`}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img} alt="" className="h-full w-full object-cover" />
-            </button>
-          ))}
+        <div>
+          <div aria-live="polite" aria-atomic="true" className="sr-only">
+            {car.title}: showing photo {activeIdx + 1} of {images.length}
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {images.map((img, idx) => (
+              <button
+                key={idx}
+                onClick={() => setActiveIdx(idx)}
+                aria-current={activeIdx === idx ? "true" : undefined}
+                className={`relative h-20 w-32 shrink-0 overflow-hidden rounded-xl border transition ${
+                  activeIdx === idx ? "border-accent ring-2 ring-accent/30" : "border-white/10 opacity-70 hover:opacity-100"
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img} alt={`${car.title} — Thumbnail ${idx + 1}`} className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

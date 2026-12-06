@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Session } from "@supabase/supabase-js";
 import { Car, Inquiry, CarStatus, DealerSettings, InquiryStatus } from "@/lib/types";
@@ -122,6 +122,8 @@ export default function AdminDashboardClient() {
   // Car Modal State
   const [showCarModal, setShowCarModal] = useState(false);
   const [editingCar, setEditingCar] = useState<Car | null>(null);
+  const carFormRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const [carForm, setCarForm] = useState({
     title: "",
     make: "",
@@ -165,6 +167,67 @@ export default function AdminDashboardClient() {
 
     return () => subscription.unsubscribe();
   }, [demoMode]);
+
+  // Focus management for car form modal
+  useEffect(() => {
+    if (!showCarModal) return;
+    // Save the element that had focus before the modal opened
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const el = carFormRef.current;
+    if (!el) return;
+    // Give the browser a frame to paint before moving focus; cancel if unmounted
+    const rafId = requestAnimationFrame(() => {
+      if (document.body.contains(el)) el.focus();
+    });
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setShowCarModal(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const focusable = Array.from(
+        el.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      // If focus lands on the dialog container itself, wrap to last/first
+      if (document.activeElement === el) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+      if (e.shiftKey) {
+        if (document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", handler);
+    return () => {
+      cancelAnimationFrame(rafId);
+      document.removeEventListener("keydown", handler);
+    };
+  }, [showCarModal]);
+
+  // Restore focus when the modal closes (after it has been opened at least once)
+  useEffect(() => {
+    if (showCarModal) return;
+    const target = previousFocusRef.current;
+    // Guard against the opener having been removed from the DOM
+    if (target && document.body.contains(target) && typeof (target as HTMLElement).focus === "function") {
+      (target as HTMLElement).focus();
+    }
+  }, [showCarModal]);
 
   // Enter demo mode: load in-memory sample data, no database round-trips.
   const enterDemoMode = () => {
@@ -523,8 +586,9 @@ export default function AdminDashboardClient() {
             )}
 
             <div>
-              <label className="block text-xs font-medium text-zinc-400">Admin Email</label>
+              <label htmlFor="admin-email" className="block text-xs font-medium text-zinc-400">Admin Email</label>
               <input
+                id="admin-email"
                 type="email"
                 required
                 value={email}
@@ -535,8 +599,9 @@ export default function AdminDashboardClient() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-400">Password</label>
+              <label htmlFor="admin-password" className="block text-xs font-medium text-zinc-400">Password</label>
               <input
+                id="admin-password"
                 type="password"
                 required
                 value={password}
@@ -628,6 +693,7 @@ export default function AdminDashboardClient() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
           <div className="flex flex-wrap gap-3">
             <button
+              aria-pressed={activeTab === "overview"}
               onClick={() => setActiveTab("overview")}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === "overview"
@@ -638,6 +704,7 @@ export default function AdminDashboardClient() {
               <BarChart3 className="h-4 w-4" /> Overview
             </button>
             <button
+              aria-pressed={activeTab === "cars"}
               onClick={() => setActiveTab("cars")}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === "cars"
@@ -648,6 +715,7 @@ export default function AdminDashboardClient() {
               <CarIcon className="h-4 w-4" /> Inventory ({cars.length})
             </button>
             <button
+              aria-pressed={activeTab === "inquiries"}
               onClick={() => setActiveTab("inquiries")}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === "inquiries"
@@ -658,6 +726,7 @@ export default function AdminDashboardClient() {
               <Mail className="h-4 w-4" /> Inquiries ({stats.unread} unread)
             </button>
             <button
+              aria-pressed={activeTab === "settings"}
               onClick={() => setActiveTab("settings")}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === "settings"
@@ -811,6 +880,8 @@ export default function AdminDashboardClient() {
                       <button
                         type="button"
                         onClick={() => handleToggleFeatured(car)}
+                        aria-pressed={car.featured}
+                        aria-label={car.featured ? `Remove ${car.model} from featured fleet` : `Add ${car.model} to featured fleet`}
                         title={car.featured ? "Remove from featured fleet" : "Add to featured fleet"}
                         className={`absolute right-3 top-3 rounded-lg p-1.5 transition ${
                           car.featured
@@ -912,6 +983,7 @@ export default function AdminDashboardClient() {
                       <select
                         value={inq.status}
                         onChange={(e) => handleUpdateInquiryStatus(inq.id, e.target.value)}
+                        aria-label={`Set status for inquiry from ${inq.name}`}
                         className="rounded-lg border border-white/10 bg-surface-2 px-3 py-1.5 text-xs text-white focus:border-accent focus:outline-none"
                       >
                         <option value="unread">Unread</option>
@@ -962,8 +1034,9 @@ export default function AdminDashboardClient() {
               <form onSubmit={handleSaveSettings} className="mt-6 space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400">Dealership Name</label>
+                    <label htmlFor="setting-dealership-name" className="block text-xs font-medium text-zinc-400">Dealership Name</label>
                     <input
+                      id="setting-dealership-name"
                       type="text"
                       required
                       value={settings.dealership_name}
@@ -972,8 +1045,9 @@ export default function AdminDashboardClient() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400">Phone</label>
+                    <label htmlFor="setting-phone" className="block text-xs font-medium text-zinc-400">Phone</label>
                     <input
+                      id="setting-phone"
                       type="text"
                       required
                       value={settings.phone}
@@ -985,8 +1059,9 @@ export default function AdminDashboardClient() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400">WhatsApp Number</label>
+                    <label htmlFor="setting-whatsapp" className="block text-xs font-medium text-zinc-400">WhatsApp Number</label>
                     <input
+                      id="setting-whatsapp"
                       type="text"
                       required
                       value={settings.whatsapp}
@@ -995,8 +1070,9 @@ export default function AdminDashboardClient() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400">Email</label>
+                    <label htmlFor="setting-email" className="block text-xs font-medium text-zinc-400">Email</label>
                     <input
+                      id="setting-email"
                       type="email"
                       required
                       value={settings.email}
@@ -1007,8 +1083,9 @@ export default function AdminDashboardClient() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Address</label>
+                  <label htmlFor="setting-address" className="block text-xs font-medium text-zinc-400">Address</label>
                   <input
+                    id="setting-address"
                     type="text"
                     required
                     value={settings.address}
@@ -1018,8 +1095,9 @@ export default function AdminDashboardClient() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Opening Hours</label>
+                  <label htmlFor="setting-hours" className="block text-xs font-medium text-zinc-400">Opening Hours</label>
                   <input
+                    id="setting-hours"
                     type="text"
                     required
                     value={settings.hours}
@@ -1050,15 +1128,28 @@ export default function AdminDashboardClient() {
 
       {/* ADD / EDIT CAR MODAL */}
       {showCarModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md overflow-y-auto">
-          <div className="my-8 w-full max-w-2xl rounded-2xl border border-white/10 bg-surface p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md overflow-y-auto"
+          role="presentation"
+          onClick={() => setShowCarModal(false)}
+        >
+          <div
+            ref={carFormRef}
+            onClick={(e) => e.stopPropagation()}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="car-modal-title"
+            className="my-8 w-full max-w-2xl rounded-2xl border border-white/10 bg-surface p-6 sm:p-8 max-h-[90vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between border-b border-white/5 pb-4">
-              <h3 className="font-display text-xl font-bold text-white">
+              <h3 id="car-modal-title" className="font-display text-xl font-bold text-white">
                 {editingCar ? "Edit Vehicle" : "Add New Vehicle"}
               </h3>
               <button
                 onClick={() => setShowCarModal(false)}
                 className="rounded-lg p-1 text-zinc-400 hover:bg-white/5 hover:text-white"
+                aria-label="Close dialog"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1074,8 +1165,9 @@ export default function AdminDashboardClient() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Title (e.g. 911 GT3 RS)</label>
+                  <label htmlFor="car-title" className="block text-xs font-medium text-zinc-400">Title (e.g. 911 GT3 RS)</label>
                   <input
+                    id="car-title"
                     type="text"
                     required
                     value={carForm.title}
@@ -1084,8 +1176,9 @@ export default function AdminDashboardClient() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Make (e.g. Porsche)</label>
+                  <label htmlFor="car-make" className="block text-xs font-medium text-zinc-400">Make (e.g. Porsche)</label>
                   <input
+                    id="car-make"
                     type="text"
                     required
                     value={carForm.make}
@@ -1097,8 +1190,9 @@ export default function AdminDashboardClient() {
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Model</label>
+                  <label htmlFor="car-model" className="block text-xs font-medium text-zinc-400">Model</label>
                   <input
+                    id="car-model"
                     type="text"
                     required
                     value={carForm.model}
@@ -1107,8 +1201,9 @@ export default function AdminDashboardClient() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Year</label>
+                  <label htmlFor="car-year" className="block text-xs font-medium text-zinc-400">Year</label>
                   <input
+                    id="car-year"
                     type="number"
                     required
                     value={carForm.year}
@@ -1117,8 +1212,9 @@ export default function AdminDashboardClient() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Price ($)</label>
+                  <label htmlFor="car-price" className="block text-xs font-medium text-zinc-400">Price ($)</label>
                   <input
+                    id="car-price"
                     type="number"
                     required
                     value={carForm.price}
@@ -1130,8 +1226,9 @@ export default function AdminDashboardClient() {
 
               <div className="grid gap-4 sm:grid-cols-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Mileage (mi)</label>
+                  <label htmlFor="car-mileage" className="block text-xs font-medium text-zinc-400">Mileage (mi)</label>
                   <input
+                    id="car-mileage"
                     type="number"
                     required
                     value={carForm.mileage}
@@ -1140,8 +1237,9 @@ export default function AdminDashboardClient() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Fuel</label>
+                  <label htmlFor="car-fuel" className="block text-xs font-medium text-zinc-400">Fuel</label>
                   <select
+                    id="car-fuel"
                     value={carForm.fuel}
                     onChange={(e) => setCarForm({ ...carForm, fuel: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
@@ -1153,8 +1251,9 @@ export default function AdminDashboardClient() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Transmission</label>
+                  <label htmlFor="car-transmission" className="block text-xs font-medium text-zinc-400">Transmission</label>
                   <select
+                    id="car-transmission"
                     value={carForm.transmission}
                     onChange={(e) => setCarForm({ ...carForm, transmission: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
@@ -1164,8 +1263,9 @@ export default function AdminDashboardClient() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Status</label>
+                  <label htmlFor="car-status" className="block text-xs font-medium text-zinc-400">Status</label>
                   <select
+                    id="car-status"
                     value={carForm.status}
                     onChange={(e) => setCarForm({ ...carForm, status: e.target.value as CarStatus })}
                     className="mt-1 w-full rounded-xl border border-white/10 bg-surface-2 px-3 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
@@ -1179,8 +1279,9 @@ export default function AdminDashboardClient() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">Color</label>
+                  <label htmlFor="car-color" className="block text-xs font-medium text-zinc-400">Color</label>
                   <input
+                    id="car-color"
                     type="text"
                     value={carForm.color}
                     onChange={(e) => setCarForm({ ...carForm, color: e.target.value })}
@@ -1189,8 +1290,9 @@ export default function AdminDashboardClient() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400">VIN (Optional)</label>
+                  <label htmlFor="car-vin" className="block text-xs font-medium text-zinc-400">VIN (Optional)</label>
                   <input
+                    id="car-vin"
                     type="text"
                     value={carForm.vin}
                     onChange={(e) => setCarForm({ ...carForm, vin: e.target.value })}
@@ -1201,8 +1303,9 @@ export default function AdminDashboardClient() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400">Features (comma separated)</label>
+                <label htmlFor="car-features" className="block text-xs font-medium text-zinc-400">Features (comma separated)</label>
                 <input
+                  id="car-features"
                   type="text"
                   value={carForm.featuresText}
                   onChange={(e) => setCarForm({ ...carForm, featuresText: e.target.value })}
@@ -1212,8 +1315,9 @@ export default function AdminDashboardClient() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400">Description</label>
+                <label htmlFor="car-description" className="block text-xs font-medium text-zinc-400">Description</label>
                 <textarea
+                  id="car-description"
                   rows={3}
                   value={carForm.description}
                   onChange={(e) => setCarForm({ ...carForm, description: e.target.value })}
@@ -1238,7 +1342,7 @@ export default function AdminDashboardClient() {
 
               {/* Image upload */}
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-2">Vehicle Images</label>
+                <span className="block text-xs font-medium text-zinc-400 mb-2">Vehicle Images</span>
                 {existingImages.length > 0 && (
                   <div className="mb-3 flex flex-wrap gap-2">
                     {existingImages.map((img, i) => (
@@ -1248,6 +1352,7 @@ export default function AdminDashboardClient() {
                         <button
                           type="button"
                           onClick={() => setExistingImages(existingImages.filter((_, idx) => idx !== i))}
+                          aria-label={`Remove photo ${i + 1}`}
                           className="absolute top-1 right-1 rounded-full bg-black/70 p-1 text-white hover:bg-red-600"
                         >
                           <X className="h-3 w-3" />

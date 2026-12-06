@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Car, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,20 @@ const NAV = [
 export default function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+
+  // Close the mobile menu with Escape and return focus to the toggle
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        menuToggleRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/5 bg-[#08080a]/80 backdrop-blur-xl">
@@ -54,16 +68,19 @@ export default function Header() {
         </nav>
 
         <button
+          ref={menuToggleRef}
           className="rounded-lg p-2 text-zinc-400 md:hidden"
           onClick={() => setOpen(!open)}
-          aria-label="Toggle menu"
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          aria-label={open ? "Close menu" : "Open menu"}
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {open && (
-        <div className="border-t border-white/5 bg-[#0a0a0d] px-4 py-4 md:hidden">
+        <div id="mobile-menu" className="border-t border-white/5 bg-[#0a0a0d] px-4 py-4 md:hidden">
           <div className="flex flex-col gap-3">
             {NAV.map((item) => (
               <Link
