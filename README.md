@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Apex Motors
 
-## Getting Started
+Apex Motors is a car showroom web application built with **Next.js (App Router)** and **Supabase**. It provides a public-facing showroom — browse the inventory, view individual car details, and submit inquiries — alongside an **admin dashboard** for managing cars and dealer settings.
 
-First, run the development server:
+When Supabase credentials are not configured, the public pages gracefully fall back to bundled demo data, so the site works out of the box with no backend.
+
+## Features
+
+- **Home** — hero, "how it works," and calls to action.
+- **Inventory** — browse all listed cars with a responsive card grid.
+- **Car detail** — full specs, photos, and an inquiry form per car.
+- **Contact** — general inquiry form.
+- **Admin dashboard** — manage cars and dealer settings (auth-gated).
+- **WhatsApp** — optional per-dealer WhatsApp link configuration.
+- **Supabase + demo fallback** — the app queries Supabase when configured and otherwise renders demo data, so it is deployable immediately.
+
+## Technology stack
+
+| Layer | Tech |
+|-------|------|
+| Language / runtime | TypeScript, Node.js |
+| Framework | Next.js 16 (App Router, Turbopack) |
+| Backend / DB | Supabase (Postgres, Auth, Storage) |
+| Styling | Tailwind CSS 4 |
+| Icons / motion | `lucide-react`, `motion` |
+| Utilities | `clsx`, `tailwind-merge` |
+
+## Installation
 
 ```bash
+# 1. Install dependencies
+npm install
+
+# 2. Create your environment file (see next section)
+cp .env.example .env.local
+
+# 3. Start the dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) to view the app.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> **Note:** If you skip `.env.local`, the public pages render demo data and the app still runs. The admin features and live inventory require real Supabase credentials.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Other commands
 
-## Learn More
+```bash
+npm run build   # production build
+npm start       # run the production build
+npm run lint    # run ESLint
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Environment variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+All configuration is read from `.env.local` (never committed). Copy `.env.example` to `.env.local` and fill in the values.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Variable | Required | Description |
+|----------|:--------:|-------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | optional* | Supabase project URL. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | optional* | Supabase anon (publishable) key. |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | optional | WhatsApp number (digits only) used for `wa.me`/links in the UI. |
 
-## Deploy on Vercel
+\* The two Supabase variables are required for live data and the admin dashboard; without them the app runs on demo data.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The Supabase schema can be provisioned from [`supabase_schema.sql`](./supabase_schema.sql).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Project structure
+
+```
+app/
+  (public)/        # Home, inventory, car detail, contact
+  (admin)/         # Auth-gated admin dashboard
+components/        # Shared React components
+lib/               # Supabase client, types, helpers, demo data
+docs/specs/        # Design/build specs (NNNN-title.md)
+```
+
+## Deployment
+
+Apex Motors is built to deploy to **Vercel**. Set the three environment variables above in the Vercel dashboard, and the same demo fallback applies until Supabase is wired up.
+
+## Contributing
+
+Contributions are welcome. Please read [`CONTRIBUTING.md`](./CONTRIBUTING.md) for setup, workflow, and code-style conventions before opening a pull request.
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
